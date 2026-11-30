@@ -22,6 +22,9 @@ const BOOSTERS: { id: Booster; icon: string; label: 'boosterSlot' | 'boosterUndo
 
 type Panel = 'pets' | 'shop' | 'daily' | 'settings';
 
+/** Every button that plays a rewarded ad wears this: ▶ in a small "AD" badge (next to a "Watch ad" label). */
+const AD_BADGE = `<span class="adbadge" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M2.2 1.2 8.8 5 2.2 8.8z" fill="currentColor"/></svg>AD</span>`;
+
 /** The tutorial tip fades out after this many seconds of play (or the first valid tap, or a tap on it). */
 export const TIP_SECONDS = 5;
 
@@ -32,7 +35,7 @@ export class Hud {
   private handT = 0;
   private toastEl: HTMLElement;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
-  private noAdUntil: Partial<Record<Booster, number>> = {};
+  private noAdUntil: Partial<Record<Booster | 'continue', number>> = {};
   private tryon: TryOn | null = null;
   /** the tutorial tip of levels 1-4: seconds shown */
   private tipT = 0;
@@ -64,7 +67,7 @@ export class Hud {
         ${n <= 4 ? `<div class="tutorial-text card pill${n <= 2 ? ' low' : ''}" data-testid="tip" role="status">${t(`tip${n}` as 'tip1')}</div>` : ''}
         <button class="round hintbtn" data-act="hint" aria-label="${t('hint')}" data-testid="hint" hidden>${ICON.bulb}</button>
         <div class="boosters" data-boosters ${n <= 2 ? 'hidden' : ''}>
-          ${BOOSTERS.map((b) => `<button class="booster" data-booster="${b.id}" data-testid="booster-${b.id}" aria-label="${t(b.label)}">${b.icon}<span class="lbl">${t(b.label)}</span><span class="cost"></span></button>`).join('')}
+          ${BOOSTERS.map((b) => `<button class="booster" data-booster="${b.id}" data-testid="booster-${b.id}" aria-label="${t(b.label)}">${b.icon}<span class="lbl">${t(b.label)}</span><span class="adl" data-adl></span><span class="cost"></span></button>`).join('')}
         </div>
       </div>`;
     this.on('[data-act=sound]', () => {
@@ -104,23 +107,34 @@ export class Hud {
     );
   }
 
-  /** Refresh the booster bar: stock count, coin price, or the "free with an ad" badge. */
+  /** A rewarded ad can be asked for right now (the SDK is there, and the last attempt did not just fail). */
+  private adReady(b: Booster | 'continue'): boolean {
+    return this.g.platform.available && (this.noAdUntil[b] ?? 0) <= performance.now();
+  }
+
+  /** Refresh the booster bar: stock count, coin price, or the ▶ AD badge + "Watch ad" ("Ad unavailable", disabled). */
   boosters(): void {
     const g = this.g;
-    const now = performance.now();
     for (const b of BOOSTERS) {
       const el = this.root.querySelector<HTMLButtonElement>(`[data-booster=${b.id}]`);
       if (!el) continue;
       const stock = g.save.boosters[b.id];
       const cost = el.querySelector('.cost')!;
+      const viaAd = stock <= 0 && g.save.coins < BOOSTER_PRICE[b.id] && g.platform.adsEnabled;
+      const ready = this.adReady(b.id);
       if (stock > 0) cost.innerHTML = `<b>${stock}</b>`;
       else if (g.save.coins >= BOOSTER_PRICE[b.id]) cost.innerHTML = `${ICON.coin}<b>${BOOSTER_PRICE[b.id]}</b>`;
-      else if (g.platform.adsEnabled) cost.innerHTML = `${ICON.ad}`;
+      else if (viaAd) cost.innerHTML = AD_BADGE;
       // no ads in this build: the price stays, greyed out
       else cost.innerHTML = `${ICON.coin}<b>${BOOSTER_PRICE[b.id]}</b>`;
+      el.classList.toggle('adbtn', viaAd);
+      el.classList.toggle('adoff', viaAd && !ready);
+      const adl = el.querySelector('[data-adl]');
+      if (adl) adl.textContent = viaAd ? t(ready ? 'adWatch' : 'adUnavailable') : '';
+      el.setAttribute('aria-label', viaAd ? `${t(b.label)} · ${t(ready ? 'adWatch' : 'adUnavailable')}` : t(b.label));
       el.classList.toggle('poor', stock <= 0 && g.save.coins < BOOSTER_PRICE[b.id] && !g.platform.adsEnabled);
       el.classList.toggle('active', b.id === 'hammer' && g.hammerMode);
-      el.disabled = (this.noAdUntil[b.id] ?? 0) > now;
+      el.disabled = (this.noAdUntil[b.id] ?? 0) > performance.now() || (viaAd && !ready);
       el.classList.toggle('off', !g.canUse(b.id) && !(b.id === 'hammer' && g.hammerMode));
     }
     const label = this.root.querySelector('[data-testid=coins]');
@@ -130,15 +144,12 @@ export class Hud {
   /** A rewarded ad could not be shown: say so, and keep that button disabled for a moment. */
   noAd(b: Booster | 'continue'): void {
     this.toast(t('noAd'), 2.5);
+    this.noAdUntil[b] = performance.now() + 2500;
     if (b === 'continue') {
-      const el = this.root.querySelector<HTMLButtonElement>('[data-act=adcontinue]');
-      if (el) {
-        el.disabled = true;
-        setTimeout(() => (el.disabled = false), 2500);
-      }
+      this.continueButton();
+      setTimeout(() => this.continueButton(), 2550);
       return;
     }
-    this.noAdUntil[b] = performance.now() + 2500;
     this.boosters();
     setTimeout(() => this.boosters(), 2550);
   }
@@ -308,11 +319,23 @@ export class Hud {
     const more = g.canContinue();
     this.overlay(`<div class="card dialog caught" data-testid="lost">
       <h2 data-testid="lost-title">${title}</h2><p>${text}</p>
-      ${more ? `<button class="big" data-act="adcontinue" data-testid="continue">${ICON.ad}<span>${t('adContinue')}</span></button>` : ''}
+      ${more ? `<button class="big adbtn" data-act="adcontinue" data-testid="continue">${AD_BADGE}<span class="adl" data-adl></span><small>${t('continueSlot')}</small></button>` : ''}
       <button class="big primary" data-act="retry" data-testid="retry">${ICON.restart}<span>${t('retry')}</span></button>
     </div>`, 'red');
     this.on('[data-act=retry]', () => g.retry());
     this.on('[data-act=adcontinue]', () => void g.continueWithAd());
+    this.continueButton();
+  }
+
+  /** The fail card's rewarded continue: "Watch ad", or disabled with "Ad unavailable". */
+  private continueButton(): void {
+    const el = this.root.querySelector<HTMLButtonElement>('[data-act=adcontinue]');
+    if (!el) return;
+    const ready = this.adReady('continue');
+    el.disabled = !ready;
+    el.classList.toggle('adoff', !ready);
+    el.querySelector('[data-adl]')!.textContent = t(ready ? 'adWatch' : 'adUnavailable');
+    el.setAttribute('aria-label', `${t(ready ? 'adWatch' : 'adUnavailable')} · ${t('continueSlot')}`);
   }
 
   /** Moves counter (stars depend on it). */

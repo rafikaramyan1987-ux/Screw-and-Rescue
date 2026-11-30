@@ -48,7 +48,11 @@ test('tray full: "watch an ad for +1 slot" once per level (only a completed ad r
   });
   expect(await playBadly()).toBe('tray');
   await expect(page.getByTestId('lost-title')).toHaveText('Tray full!', { timeout: 90_000 });
-  await expect(page.getByTestId('continue')).toHaveText('Watch an ad for +1 tray slot and continue');
+  // the rewarded button says so: ▶ AD badge + "Watch ad", and names its reward
+  await expect(page.getByTestId('continue').locator('.adbadge')).toHaveText('AD');
+  await expect(page.getByTestId('continue').locator('.adl')).toHaveText('Watch ad');
+  await expect(page.getByTestId('continue').locator('small')).toHaveText('Continue (+1 slot)');
+  await expect(page.getByTestId('continue')).toBeEnabled();
   await page.getByTestId('continue').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __game: G }).__game.game.mode)).toBe('play');
   expect(await page.evaluate(() => (window as unknown as { __ads: number }).__ads)).toBe(1);

@@ -85,14 +85,14 @@ describe('Y8', () => {
     expect(f.calls.filter((c) => c === 'y8.sdk()')).toHaveLength(1);
   });
 
-  it('a late SDK still initializes; no SDK (ad blocker): no ads, rewarded buttons hidden, game goes on', async () => {
+  it('a late SDK still initializes; no SDK (ad blocker): no ads, rewarded buttons disabled ("Ad unavailable"), game goes on', async () => {
     const f = fakeY8();
     const p = new Y8Platform();
     const init = p.init();
     await vi.advanceTimersByTimeAsync(4000);
     await init;
     expect(p.available).toBe(false);
-    expect(p.adsEnabled).toBe(false);
+    expect(p.adsEnabled).toBe(true); // the rewarded buttons stay, disabled (available === false)
     await expect(p.requestAd('rewarded')).resolves.toBe('nosdk');
     await p.midgame('between');
     f.load();
@@ -100,19 +100,25 @@ describe('Y8', () => {
     expect(p.available).toBe(true);
   });
 
-  it('start on the first Play only, next on every Next / Retry (no own cap); never during gameplay', async () => {
+  it('start on the first Play only, next on Next / Retry; at most one every 180 s, none in the first 180 s; never during gameplay', async () => {
     const f = fakeY8();
     f.load();
     const p = new Y8Platform();
     await p.init();
+    await p.midgame('preroll'); // game just started: skipped
+    await p.midgame('between');
+    expect(f.calls.filter((c) => c.startsWith('showAd'))).toEqual([]);
+    vi.advanceTimersByTime(180_000);
     await p.midgame('preroll');
     await p.midgame('preroll');
-    await p.midgame('between');
-    await p.midgame('between');
+    await p.midgame('between'); // right after the start ad: skipped
+    vi.advanceTimersByTime(180_000);
     p.gameplayStart();
-    await p.midgame('between');
+    await p.midgame('between'); // during gameplay: never
     p.gameplayStop();
-    expect(f.calls.filter((c) => c.startsWith('showAd'))).toEqual(['showAd:start', 'showAd:next', 'showAd:next']);
+    await p.midgame('between');
+    await p.midgame('between');
+    expect(f.calls.filter((c) => c.startsWith('showAd'))).toEqual(['showAd:start', 'showAd:next']);
   });
 
   it('beforeAd pauses + mutes, afterAd resumes + unmutes', async () => {
@@ -125,6 +131,7 @@ describe('Y8', () => {
     p.onPause = (x) => seen.push(`pause:${x}`);
     p.onAdStart = () => seen.push('adStart');
     p.onAdEnd = () => seen.push('adEnd');
+    vi.advanceTimersByTime(180_000);
     await p.midgame('between');
     expect(seen).toEqual(['adStart', 'mute:true', 'pause:true', 'mute:false', 'pause:false', 'adEnd']);
     expect(p.muted).toBe(false);

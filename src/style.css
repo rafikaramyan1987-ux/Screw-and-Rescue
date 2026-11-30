@@ -490,6 +490,19 @@ body { background: #f7c2a8; }
 .booster.off { filter: grayscale(0.8); opacity: 0.6; }
 .booster:disabled { opacity: 0.45; }
 .booster:active { transform: translateY(calc(var(--u) * 3)); box-shadow: 0 calc(var(--u) * 2) 0 var(--ink); }
+/* rewarded-ad buttons: a ▶ AD badge and a "Watch ad" label (disabled + "Ad unavailable" when no ad can be shown) */
+.adbadge { display: inline-flex; align-items: center; gap: calc(var(--u) * 2); font-family: 'Lilita One', 'Lilita Cyr', sans-serif; font-size: calc(var(--u) * 13); line-height: 1; letter-spacing: 0.04em; color: var(--ink); white-space: nowrap; }
+.adbadge svg, .big .adbadge svg, .booster .cost .adbadge svg { width: calc(var(--u) * 10); height: calc(var(--u) * 10); color: var(--ink); flex: none; }
+.big .adbadge { background: var(--gold); border: calc(var(--u) * 2.5) solid var(--ink); border-radius: 999px; padding: calc(var(--u) * 4) calc(var(--u) * 8); font-size: calc(var(--u) * 15); }
+.booster .adl { display: none; }
+.booster.adbtn { width: calc(var(--u) * 92); height: auto; min-height: calc(var(--u) * 78); grid-template-rows: auto auto auto; gap: calc(var(--u) * 2); align-self: flex-end; }
+.booster.adbtn > svg { width: calc(var(--u) * 30); height: calc(var(--u) * 30); }
+.booster.adbtn .adl { display: block; max-width: 100%; font-family: 'Fredoka', 'Fredoka Cyr', sans-serif; font-weight: 700; font-size: calc(var(--u) * 10.5); line-height: 1.05; text-align: center; color: #fff; background: var(--ink); border-radius: calc(var(--u) * 8); padding: calc(var(--u) * 2) calc(var(--u) * 5); }
+.booster.adbtn.adoff:disabled { opacity: 0.85; filter: grayscale(0.5); }
+.booster.adbtn.adoff .adl { background: #8a6a7a; }
+.big.adbtn .adl { white-space: normal; text-align: center; }
+.big.adbtn.adoff { filter: grayscale(0.6); opacity: 0.75; cursor: not-allowed; }
+.boosters { align-items: flex-end; }
 .newtag { background: #7bdc8f; border: calc(var(--u) * 2.5) solid var(--ink); border-radius: 999px; padding: calc(var(--u) * 3) calc(var(--u) * 12); justify-self: center; font-weight: 700; }
 .overlay.menu { place-items: start center; padding-top: max(calc(var(--u) * 20), env(safe-area-inset-top)); overflow-y: auto; }
 .menupanel { max-height: calc(100vh - var(--u) * 40); overflow-y: auto; }
