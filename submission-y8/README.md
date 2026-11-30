@@ -42,12 +42,12 @@ ad-free web build: no mock-ups, no ads). Every screenshot is active gameplay (no
 | Landscape Promo | 1920 × 1080 | `media/promo-landscape-1920x1080.jpg` |
 | Portrait Promo | 1080 × 1920 | `media/promo-portrait-1080x1920.jpg` |
 | Game Card Promo | 760 × 570 | `media/promo-card-760x570.jpg` |
-| Gameplay video | 1280 × 720 | `media/gameplay-1280x720.mp4` |
+| Gameplay video | 1280 × 720 | `media/gameplay-1280x720.mp4` — **not in media zip v3 yet** (see below) |
 
-The gameplay video is 30 s of one continuous take of real play (H.264, 30 fps, no sound, no cuts, no intro, no result
-screen, no menu, no ad): level 33 played by the game's own solver bot, recorded with Playwright's `recordVideo` at
-1280 × 720. The headless recorder renders WebGL in software (about one frame per second), so the game was stepped one
-frame per fixed time slot during the recording and the take retimed uniformly to real game speed.
+The gameplay video must be one continuous take at real speed (30-40 s, no cuts, no retiming, no result screen, no ad).
+`node scripts/y8/media.mjs --only video` records exactly that with Playwright's `recordVideo` at 1280 × 720 — on a
+machine with a GPU: it measures the frame rate first and refuses below 24 fps (the headless build container renders
+WebGL in software at ~1.5 fps). Then `npm run media-zip:y8` adds it to the media zip.
 
 ## Title
 

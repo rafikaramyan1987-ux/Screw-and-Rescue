@@ -4,7 +4,7 @@
 //   never bundled (nothing in the bundle dispatches y8sdk.ready or defines window.y8)
 // - the app id and game id, the y8sdk.ready listener, init / onAuth / emitReadyEvent / showAd calls
 // - no other ad network / portal SDK, no "More games", no window.open
-// - submission-y8/media: every JPG at its exact size, the gameplay MP4 (H.264, 1280x720, 30 s, < 50 MB);
+// - submission-y8/media: every JPG at its exact size, the gameplay MP4 (H.264, 1280x720, 30-40 s real time, < 50 MB);
 //   README.md; the media zip (screw-and-rescue-y8-media-v3.zip) holds exactly those files
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -56,7 +56,7 @@ if (!args.includes('--no-media')) {
       continue;
     }
     const v = videoInfo(f);
-    if (v.w !== w || v.h !== h || v.codec !== 'h264' || Math.abs(v.seconds - 30) > 0.1 || v.bytes >= 50 * MB) errors.push(`${f}: ${v.w}x${v.h} ${v.codec}, ${v.seconds.toFixed(1)} s, ${v.bytes} bytes (needs ${w}x${h} H.264, 30 s, < 50 MB)`);
+    if (v.w !== w || v.h !== h || v.codec !== 'h264' || v.seconds < 30 || v.seconds > 40 || v.bytes >= 50 * MB) errors.push(`${f}: ${v.w}x${v.h} ${v.codec}, ${v.seconds.toFixed(1)} s, ${v.bytes} bytes (needs ${w}x${h} H.264, 30-40 s, < 50 MB)`);
   }
   if (!existsSync(`${DIR}/README.md`)) errors.push(`${DIR}/README.md missing`);
   const mz = `${DIR}/screw-and-rescue-y8-media-v3.zip`;
@@ -72,4 +72,4 @@ if (errors.length) {
   console.error(`${zip} FAILED:\n- ${errors.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`${zip} ok: index.html (${(html.length / 1024).toFixed(0)} KB), Y8 SDK from the CDN (async, <head>), app ${APP_ID} / game ${GAME_ID}, no other SDK${args.includes('--no-media') ? '' : '; 11 JPGs and the 30 s MP4 at their sizes, media zip'}`);
+console.log(`${zip} ok: index.html (${(html.length / 1024).toFixed(0)} KB), Y8 SDK from the CDN (async, <head>), app ${APP_ID} / game ${GAME_ID}, no other SDK${args.includes('--no-media') ? '' : '; 11 JPGs and the 30-40 s MP4 at their sizes, media zip'}`);
