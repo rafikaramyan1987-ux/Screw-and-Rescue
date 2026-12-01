@@ -8,8 +8,10 @@
  *   onAuth only notes the player, nothing waits for a login.
  * - no ad call before init: `available` (and with it every ad request) needs the initialized SDK instance
  * - interstitials only from a click outside gameplay: type `start` on the first Play of the title, type `next` on Next
- *   (rescued) and Retry (failed) of the result cards. Never automatic, never during a level. No frequency cap of the
- *   game's own: the SDK paces them, and a break that shows nothing continues the game at once.
+ *   (rescued) and Retry (failed) of the result cards. Never automatic, never during a level, and paced by the game
+ *   itself (Y8 review of 1.0.1): at most one every 180 s, none during the first 180 s after the game started, the gap
+ *   counted from the last ad of any kind that interrupted play (interstitial or rewarded) — see AdScheduler. A break
+ *   that is skipped, or shows nothing, continues the game at once.
  * - beforeAd: pause + mute; afterAd: resume + audio back through the player's own settings. Each request settles exactly
  *   once: adBreakDone, the showAd promise's .catch(), a throw, not started within 8 s (BasePlatform) or AD_MAX after it
  *   started
@@ -17,8 +19,10 @@
  *   only after adViewed; adDismissed = no reward; no ad = "No ad available right now, try later" and the game goes on
  * - Y8 requirement: pause and mute while the page is hidden (visibilitychange) or the window lost focus (blur), resume
  *   on return (focus, or any input the game receives)
- * - saves in localStorage; with an ad blocker (no SDK) the game is fully playable and hides the rewarded buttons
+ * - rewarded buttons say so (▶ AD badge + "Watch ad"); with no SDK they are disabled and read "Ad unavailable"
+ * - saves in localStorage; with an ad blocker (no SDK) the game is fully playable
  */
+import { AdScheduler } from './adScheduler';
 import { BasePlatform } from './base';
 import { AD_MAX, type AdHandle, type AdSlot, type AdType, type Clock, realClock } from './types';
 
@@ -67,14 +71,16 @@ type PauseReason = 'hidden' | 'blur';
 
 export class Y8Platform extends BasePlatform {
   readonly name = 'y8';
-  /** rewarded buttons only once the SDK is initialized (hidden with an ad blocker) */
-  override adsEnabled = false;
   /** the SDK instance, set only once `init()` has been called on it */
   private y8Sdk: Y8Sdk | null = null;
   private adReady = false;
   private startShown = false;
   private breakType: Y8BreakType = 'next';
   private cap: unknown = null;
+  /** an ad of the current request has started (it interrupted play) */
+  private adShown = false;
+  /** the 180 s rule: counts from the game start (this adapter is created at boot) and from every ad shown */
+  readonly ads: AdScheduler;
   private pausedBy = new Set<PauseReason>();
   /** the player is signed in to Y8 (onAuth); guests play the same game */
   user: unknown = null;
@@ -85,6 +91,7 @@ export class Y8Platform extends BasePlatform {
     clock: Clock = realClock,
   ) {
     super(clock, 0);
+    this.ads = new AdScheduler(clock);
   }
 
   /** the SDK is initialized: ads may be asked for (no ad call before init) */
@@ -122,7 +129,6 @@ export class Y8Platform extends BasePlatform {
               this.user = user ?? null;
             });
             this.y8Sdk = y8Sdk;
-            this.adsEnabled = true;
           } catch {
             /* SDK broken: play on without ads */
           }
@@ -156,6 +162,8 @@ export class Y8Platform extends BasePlatform {
     const start = () => {
       if (started) return;
       started = true;
+      this.adShown = true;
+      this.ads.noteAd();
       h.started();
       this.cap = this.clock.setTimeout(() => h.failed(), AD_MAX);
     };
@@ -187,13 +195,16 @@ export class Y8Platform extends BasePlatform {
   }
 
   protected override adSettled(): void {
+    // the gap runs from the end of the ad that interrupted play
+    if (this.adShown) this.ads.noteAd();
+    this.adShown = false;
     if (this.cap !== null) this.clock.clearTimeout(this.cap);
     this.cap = null;
   }
 
-  /** `start` on the first Play click of the title, `next` on Next / Retry of a result card; the SDK alone paces them */
+  /** `start` on the first Play click of the title, `next` on Next / Retry of a result card; at most one every 180 s */
   override async midgame(slot: AdSlot): Promise<void> {
-    if (!this.y8Sdk || this.playing) return;
+    if (!this.y8Sdk || this.playing || !this.ads.canShowInterstitial()) return;
     if (slot === 'preroll') {
       if (this.startShown) return;
       this.startShown = true;

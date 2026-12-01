@@ -221,8 +221,8 @@ jobs:
           for f in dist dist-crazygames dist-gd dist-gamepix dist-playgama dist-y8; do if grep -rqi -e gamemonetize -e qd017r024ijevcoihn7kl2hkyvkw2t7z $f; then echo "$f has GameMonetize code"; exit 1; fi; done
 
   y8:
-    # Y8: y8.min.js from Y8's CDN (async, never bundled), initialized as the portal snippet; start / next interstitials
-    # only from clicks, rewarded only after adViewed; pause + mute on hidden / blur; a zip with index.html at the root
+    # Y8: y8.min.js from Y8's CDN (async, never bundled), initialized as the portal snippet; start / next interstitials at most
+    # every 180 s (none in the first 180 s), only from clicks, rewarded only after adViewed; pause + mute on hidden / blur; a zip with index.html at the root
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -235,11 +235,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: ffprobe for the video checks
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
-      - name: Y8 adapter unit tests (portal-snippet init, no ad before init, beforeAd / afterAd, settles once, reward only on adViewed, hidden / blur pause)
-        run: npx vitest run tests/y8.test.ts
-      - name: Y8 build + fresh zip checks (index.html at the root, CDN SDK async in <head>, never bundled, app / game id, no other SDK; every media file at its exact size, videos 20-30 s < 50 MB)
+      - name: Y8 adapter + 180 s ad scheduler unit tests (portal-snippet init, no ad before init, beforeAd / afterAd, settles once, reward only on adViewed, hidden / blur pause)
+        run: npx vitest run tests/y8.test.ts tests/adScheduler.test.ts
+      - name: Y8 build + fresh zip checks (index.html at the root, CDN SDK async in <head>, never bundled, app / game id, no other SDK; every media file at its exact size, video 30 s < 50 MB)
         run: npm run build:y8 && node scripts/y8/zip.mjs ci-y8/screw-and-rescue-y8.zip
-      - name: Committed zip (submission-y8/screw-and-rescue-y8-v2.zip) passes the same checks
+      - name: Committed zips (submission-y8/screw-and-rescue-y8-v3.zip + media zip) pass the same checks
         run: npm run check:y8
       - name: Playwright smoke test of dist-y8 (stubbed SDK; loads, init before any ad, start / next, level 1 played, rewarded, blur / hidden pause, ad blocker, no console errors)
         run: npm run e2e:y8 -- --trace off

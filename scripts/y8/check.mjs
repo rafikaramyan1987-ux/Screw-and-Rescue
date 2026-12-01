@@ -1,11 +1,11 @@
-// Y8 submission checks: node scripts/y8/check.mjs [zip] [--no-media]   (default zip: submission-y8/screw-and-rescue-y8-v2.zip)
+// Y8 submission checks: node scripts/y8/check.mjs [zip] [--no-media]   (default zip: submission-y8/screw-and-rescue-y8-v3.zip)
 // - index.html alone at the zip root (one self-contained file: relative paths only, no ./assets)
 // - `<script src="https://cdn.y8.com/minimal-sdk/2-0/y8.min.js" async>` in <head>, the only external URL; the SDK is
 //   never bundled (nothing in the bundle dispatches y8sdk.ready or defines window.y8)
 // - the app id and game id, the y8sdk.ready listener, init / onAuth / emitReadyEvent / showAd calls
 // - no other ad network / portal SDK, no "More games", no window.open
-// - submission-y8/media: every JPG at its exact size, both MP4s (H.264, 1280x720 and 960x720, 20-30 s, < 50 MB);
-//   README.md
+// - submission-y8/media: every JPG at its exact size, the gameplay MP4 (H.264, 1280x720, 30-40 s real time, < 50 MB);
+//   README.md; the media zip (screw-and-rescue-y8-media-v3.zip) holds exactly those files
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { externalUrls, jpegInfo, OTHER_SDKS, videoInfo } from '../media-info.mjs';
@@ -16,7 +16,7 @@ const GAME_ID = '292545';
 const DIR = 'submission-y8';
 const MB = 1024 * 1024;
 const args = process.argv.slice(2);
-const zip = args.find((a) => !a.startsWith('--')) ?? `${DIR}/screw-and-rescue-y8-v2.zip`;
+const zip = args.find((a) => !a.startsWith('--')) ?? `${DIR}/screw-and-rescue-y8-v3.zip`;
 const errors = [];
 
 const files = execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).split('\n').filter((f) => f && !f.endsWith('/'));
@@ -49,20 +49,27 @@ if (!args.includes('--no-media')) {
     if (!i) errors.push(`${M}/${f}: missing or not a JPEG`);
     else if (i.w !== w || i.h !== h || i.bytes >= 2 * MB) errors.push(`${M}/${f}: ${i.w}x${i.h}, ${i.bytes} bytes (needs ${w}x${h}, < 2 MB)`);
   }
-  for (const [w, h] of [[1280, 720], [960, 720]]) {
+  for (const [w, h] of [[1280, 720]]) {
     const f = `${M}/gameplay-${w}x${h}.mp4`;
     if (!existsSync(f)) {
       errors.push(`${f} missing`);
       continue;
     }
     const v = videoInfo(f);
-    if (v.w !== w || v.h !== h || v.codec !== 'h264' || v.seconds < 20 || v.seconds > 30 || v.bytes >= 50 * MB) errors.push(`${f}: ${v.w}x${v.h} ${v.codec}, ${v.seconds.toFixed(1)} s, ${v.bytes} bytes (needs ${w}x${h} H.264, 20-30 s, < 50 MB)`);
+    if (v.w !== w || v.h !== h || v.codec !== 'h264' || v.seconds < 30 || v.seconds > 40 || v.bytes >= 50 * MB) errors.push(`${f}: ${v.w}x${v.h} ${v.codec}, ${v.seconds.toFixed(1)} s, ${v.bytes} bytes (needs ${w}x${h} H.264, 30-40 s, < 50 MB)`);
   }
   if (!existsSync(`${DIR}/README.md`)) errors.push(`${DIR}/README.md missing`);
+  const mz = `${DIR}/screw-and-rescue-y8-media-v3.zip`;
+  const want = [...images.map(([f]) => f), 'gameplay-1280x720.mp4'].sort().join();
+  if (!existsSync(mz)) errors.push(`${mz} missing (npm run media-zip:y8)`);
+  else {
+    const got = execFileSync('unzip', ['-Z1', mz], { encoding: 'utf8' }).split('\n').filter(Boolean).sort().join();
+    if (got !== want) errors.push(`${mz} must hold exactly the media files, has: ${got}`);
+  }
 }
 
 if (errors.length) {
   console.error(`${zip} FAILED:\n- ${errors.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`${zip} ok: index.html (${(html.length / 1024).toFixed(0)} KB), Y8 SDK from the CDN (async, <head>), app ${APP_ID} / game ${GAME_ID}, no other SDK${args.includes('--no-media') ? '' : '; 11 JPGs and 2 MP4s at their sizes'}`);
+console.log(`${zip} ok: index.html (${(html.length / 1024).toFixed(0)} KB), Y8 SDK from the CDN (async, <head>), app ${APP_ID} / game ${GAME_ID}, no other SDK${args.includes('--no-media') ? '' : '; 11 JPGs and the 30-40 s MP4 at their sizes, media zip'}`);

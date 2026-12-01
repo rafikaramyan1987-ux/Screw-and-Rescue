@@ -1,7 +1,7 @@
 {
   "name": "pet-escape-hotel",
   "private": true,
-  "version": "0.1.1",
+  "version": "1.0.2",
   "type": "module",
   "description": "Screw & Rescue - a cute 3D screw puzzle (Three.js) for the web, CrazyGames, GameDistribution, GamePix, Playgama, GameMonetize and Y8",
   "license": "MIT",
@@ -44,7 +44,8 @@
     "images:gamemonetize": "node scripts/gamemonetize/images.mjs",
     "submission:y8": "npm run build:y8 && node scripts/y8/zip.mjs",
     "check:y8": "node scripts/y8/check.mjs",
-    "media:y8": "node scripts/y8/media.mjs"
+    "media:y8": "node scripts/y8/media.mjs",
+    "media-zip:y8": "rm -f submission-y8/screw-and-rescue-y8-media-v3.zip && zip -j -9 -X -q submission-y8/screw-and-rescue-y8-media-v3.zip submission-y8/media/*.jpg $(ls submission-y8/media/*.mp4 2>/dev/null)"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.0",

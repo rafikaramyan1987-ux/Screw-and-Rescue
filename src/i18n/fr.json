@@ -46,6 +46,8 @@
   "hammerHint": "Touche une planche pour la casser",
   "nothingToUndo": "Rien à annuler pour l’instant",
   "watchAd": "Gratuit avec une pub",
+  "adWatch": "Regarder une pub",
+  "adUnavailable": "Pub indisponible",
   "continueSlot": "Continuer (+1 case)",
   "hint": "Indice",
   "hintReady": "Bloqué ? Touche l’ampoule pour un indice",

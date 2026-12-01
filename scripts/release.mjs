@@ -13,7 +13,7 @@ export const RELEASE = {
   gamepix: 'submission-gamepix/screw-and-rescue-gamepix-v3.zip',
   playgama: 'submission-playgama/screw-and-rescue-playgama-v3.zip',
   gamemonetize: 'submission-gamemonetize/screw-and-rescue-gamemonetize-v2.zip',
-  y8: 'submission-y8/screw-and-rescue-y8-v2.zip',
+  y8: 'submission-y8/screw-and-rescue-y8-v3.zip',
 };
 
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: 'inherit' });
